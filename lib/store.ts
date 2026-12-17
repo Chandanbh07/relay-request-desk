@@ -100,10 +100,21 @@ export async function update(
   return true;
 }
 
-export async function seedWorkspace(space: string) {
-  if (!sql || space === "shared") return;
-  const initial = seed().map((item) => ({ ...item, workspace: space }));
-  await sql`insert into requests ${sql(initial)}`;
+// Rebuild empty demo workspaces, including cookies issued before database migration.
+// A transaction-scoped lock prevents simultaneous first loads from adding two sets.
+export async function demoItems(space: string) {
+  const items = await list(space);
+  if (!sql || space === "shared" || items.length) return items;
+  await sql.begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtextextended(${space},0))`;
+    const existing =
+      await tx`select 1 from requests where workspace=${space} limit 1`;
+    if (!existing.length) {
+      const initial = seed().map((item) => ({ ...item, workspace: space }));
+      await tx`insert into requests ${tx(initial)}`;
+    }
+  });
+  return list(space);
 }
 export async function reserveExtraction(space: string) {
   if (!sql) return space === "shared";

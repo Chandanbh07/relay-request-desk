@@ -23,7 +23,7 @@ type State = {
   items: Item[];
   demo: boolean;
   ai?: boolean;
-  hosted?: boolean;
+
   persistent?: boolean;
 };
 async function api(method = "GET", data?: unknown, path = "") {
@@ -433,9 +433,8 @@ export default function Home() {
                   <summary>Start from notes</summary>
                   {state.ai && (
                     <p>
-                      {state.hosted
-                        ? "Fill fields sends your notes to an AI provider. Use sample data only."
-                        : "FLAN-T5 suggests a title on our server. Your notes become the description. The first run may take a minute."}
+                      FLAN-T5 suggests a title on our server. Your notes become
+                      the description. The first run may take a minute.
                     </p>
                   )}
                   <textarea
