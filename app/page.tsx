@@ -23,6 +23,7 @@ type State = {
   items: Item[];
   demo: boolean;
   ai?: boolean;
+  hosted?: boolean;
   persistent?: boolean;
 };
 async function api(method = "GET", data?: unknown, path = "") {
@@ -432,14 +433,15 @@ export default function Home() {
                   <summary>Start from notes</summary>
                   {state.ai && (
                     <p>
-                      Fill fields sends these notes to an AI provider. Use
-                      sample data only.
+                      {state.hosted
+                        ? "Fill fields sends your notes to an AI provider. Use sample data only."
+                        : "FLAN-T5 suggests a title on our server. Your notes become the description. The first run may take a minute."}
                     </p>
                   )}
                   <textarea
                     placeholder="Paste your notes"
                     value={notes}
-                    maxLength={4000}
+                    maxLength={2000}
                     onChange={(e) => N(e.target.value)}
                   />
                   <button
@@ -453,7 +455,9 @@ export default function Home() {
                         H(
                           r.local
                             ? "Local parser · AI is offline. Review both fields."
-                            : "AI draft · " +
+                            : r.review
+                              ? "AI suggestion failed the wording check. Review the original text."
+                              : "AI draft · " +
                                 r.model +
                                 " · Review both fields.",
                         );
@@ -461,7 +465,7 @@ export default function Home() {
                     }
                   >
                     <Sparkles />
-                    Fill fields
+                    {busy ? "Working…" : "Fill fields"}
                   </button>
                   {hint}
                 </details>

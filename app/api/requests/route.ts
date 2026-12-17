@@ -27,7 +27,10 @@ const secret =
     : randomBytes(32));
 const gemini = !!process.env.GEMINI_API_KEY;
 const direct = !!process.env.OPENAI_API_KEY;
-const gateway = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+export const maxDuration = 120;
+const gateway =
+  process.env.AI_GATEWAY_API_KEY ||
+  (process.env.AI_GATEWAY_MODEL ? process.env.VERCEL_OIDC_TOKEN : undefined);
 const model = gemini
   ? process.env.GEMINI_MODEL || "gemini-2.5-flash-lite"
   : direct
@@ -35,9 +38,8 @@ const model = gemini
     : process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash-lite";
 const config = {
   persistent,
-  ai:
-    !!(gemini || direct || gateway) &&
-    (persistent || !!process.env.SESSION_SECRET),
+  ai: persistent || !!process.env.SESSION_SECRET,
+  hosted: !!(gemini || direct || gateway),
 };
 
 const sign = (id: string) =>
@@ -158,6 +160,10 @@ async function handle(req: Request) {
             "Daily AI limit reached. You can still draft manually.",
           );
         try {
+          if (!config.hosted) {
+            const { extract } = await import("../../../lib/extract");
+            return json(await extract(notes));
+          }
           const result = await fetch(
             gemini
               ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
@@ -215,7 +221,9 @@ async function handle(req: Request) {
               JSON.parse((await result.json()).choices[0].message.content),
             ),
           });
-        } catch {
+        } catch (err) {
+          if (!config.hosted)
+            console.warn("Local model failure", String(err).slice(0, 200));
           throw new Problem(
             502,
             "AI service unavailable. Your notes are safe. Fill in the fields manually or try again later.",
