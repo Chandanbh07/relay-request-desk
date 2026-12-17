@@ -10,3 +10,4 @@ next-env.d.ts
 *.mp4
 *.zip
 Claim-Vercel.html
+!public/walkthrough.mp4

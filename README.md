@@ -1,5 +1,7 @@
 # Relay — request desk
 
+[Launch demo](https://relay-request-desk.vercel.app) · [Watch the 69-second walkthrough](https://relay-request-desk.vercel.app/walkthrough.mp4) · [Acceptance checks](VERIFICATION.md)
+
 Next.js App Router, TypeScript, Zod and PostgreSQL. Run with Node 24 and npm.
 
 ## Local review
@@ -12,9 +14,9 @@ npm run dev -- --hostname 127.0.0.1
 
 Open http://127.0.0.1:3000. For a production build use `npm run build` followed by `npm start -- --hostname 127.0.0.1`.
 
-Leave the environment empty for the local demo. The first visit signs in as Maya (Creator). Select **New request**, type the required fields or use **Start from notes**, then save. Open the first row and submit. Click the account in the header to switch to Leo (Reviewer), open the submitted item and approve or reject. Switch back to see the decision. Try cancelling a separate draft. Cards filter by status. Search matches titles and descriptions.
+Leave the environment empty for the interactive demo. Choose **Maya Chen · Creator**. Select **New request**, enter both fields or use **Start from notes**, then save. Open the first row and submit. Select **Switch to reviewer** and **View pending**. Open the request, enter an optional decision note, then approve or reject. Switch back and open the request to see the timeline. You can also withdraw a draft or a pending request. Search by title, description or short ID.
 
-Sample data lives in one server process and resets on restart. Demo accounts deliberately allow switching without passwords. Keep demo mode on loopback. Never expose it with a real API key.
+Demo sign-in intentionally supports either role without credentials. It is for sample data only. A separate cookie identifies each browser's workspace. Memory is process-local and capped at 300 workspaces with 100 items each. Cold starts, routing to a different instance, cookie expiry or eviction can reset the session or data. Use database mode for durable records.
 
 ## Optional services
 
@@ -22,24 +24,26 @@ Copy .env.example to .env.local and restart after changes. Variables are server-
 
 - DATABASE_URL is a PostgreSQL connection string. Run schema.sql once in Supabase SQL Editor or psql. Use a TLS connection and the table owner on the server. Row-level security blocks ordinary client roles. No sample rows are inserted. The adapter disables prepared statements for transaction poolers.
 - Set SESSION_SECRET to a random 32-byte or longer secret and set independent CREATOR_PASSWORD and REVIEWER_PASSWORD values. Setting any of these or DATABASE_URL disables passwordless switching. The two fixed accounts are for evaluation. For a public service use managed identity, rate limits, session revocation and a least-privileged database role.
-- OPENAI_API_KEY enables structured extraction through Chat Completions. OPENAI_MODEL defaults to gpt-4o-mini. Only use notes suitable for sending to the provider. Without a key the local parser copies notes and takes the first sentence as the title. Review any truncation before saving. Extraction cannot change workflow state.
+- OPENAI_API_KEY enables structured extraction through Chat Completions. OPENAI_MODEL defaults to gpt-4o-mini. Only use notes suitable for sending to the provider. Demo mode never sends notes externally. Without a key the local parser copies notes and takes the first sentence as the title. Review any truncation before saving. Extraction cannot change workflow state.
 
 ## Design and API
 
-app/page.tsx renders the responsive workspace. app/api/requests/route.ts validates JSON, resolves the signed HttpOnly session and maps errors to HTTP responses. lib/workflow.ts owns field schemas and transitions. lib/store.ts selects memory or PostgreSQL. Conditional writes check the old status so concurrent decisions cannot overwrite one another. The small dataset is read in full and filtered server-side. Add indexed queries and pagination for larger teams.
+app/page.tsx renders the responsive workspace. app/api/requests/route.ts validates JSON, resolves the signed HttpOnly session and maps errors to HTTP responses. lib/workflow.ts owns field schemas and transitions. lib/store.ts selects memory or PostgreSQL. Each request has an ordered history of actors, timestamps, statuses and notes. Run schema.sql again on older databases to add the history column. Conditional writes append events atomically and check the old status so concurrent decisions cannot overwrite one another. The small dataset is read in full and filtered server-side. Add indexed queries and pagination for larger teams.
 
 All methods use /api/requests. Send application/json for mutations and retain the session cookie.
 
 | Method | Input and result |
 | --- | --- |
 | PUT | account (maya or leo) and password (empty string for demo) establish an eight-hour cookie |
+| DELETE | Send {} to sign out |
 | GET | Current account and visible items, or an anonymous bootstrap response |
 | POST | title (1–120), description (1–2000) create an owned Draft, HTTP 201 |
 | POST ?extract | notes (1–4000) return editable fields after Zod validation |
-| PATCH | id (UUID) and action (Submit, Cancel, Approve or Reject) return the updated item |
+| PATCH | id (UUID) and action (Submit, Cancel, Approve or Reject) with optional note (400 characters) return the updated item |
 
 Creators see their own items, submit Drafts and cancel Drafts or Submitted items. Reviewers see non-drafts and decide only Submitted items. Approved, Rejected and Cancelled are final. This interprets cancellation before approval as withdrawal before a decision. No draft editing after save is assumed.
 
-Malformed JSON returns 400, missing authentication 401, forbidden actions 403, missing requests 404, transition conflicts 409 and schema errors 422. Validation errors include fields. The test suite covers all 40 role/status/action combinations plus ownership and invalid fields.
+Malformed JSON returns 400, missing authentication 401, forbidden actions 403, missing requests 404, transition conflicts 409 and schema errors 422. Validation errors include fields. See [verification notes](VERIFICATION.md) for acceptance criteria. The test suite covers all 40 role/status/action combinations plus ownership and invalid fields.
 
 After building in demo mode, run `node smoke.mjs` to exercise the HTTP API on loopback port 3133. The test starts and stops its own server.
+
