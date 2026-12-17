@@ -17,7 +17,7 @@
 
 - Local PostgreSQL integration used a fresh schema and the production app. A wrong password returned 401. Simultaneous approval and rejection yielded one 200 and one 409. The final JSONB history contained exactly three events including the decision note.
 - Passwordless demo workspaces are separate per browser. Signing out clears the account session. It preserves the demo workspace for the next role.
-- The extraction route accepts notes and requests strict JSON from the provider in configured mode. Review the two fields before saving. The demo uses a local parser. A paid provider call was not tested.
+- The extraction route accepts notes and requests strict JSON from the provider in configured mode. Review the two fields before saving. The deployed demo uses FLAN-T5 Base for title generation and preserves source notes as the description. Confirm that the response contains a model name and review flag. External paid providers were not tested.
 - Rejected requests are treated as final. The PRD says creators can cancel before approval but does not specify a post-rejection workflow. This implementation allows withdrawal until review is complete.
 
 ## Walkthrough questions
@@ -26,3 +26,5 @@
 2. How are races handled? A conditional SQL update changes status and appends history only when the previous status still matches. A stale decision returns 409.
 3. How would this scale? Replace the fixed user list with managed authentication, filter and paginate in SQL, index ownership and status, and rate-limit sign-in and extraction.
 
+
+- Live deployment verification included creating a request over HTTPS, approving it from the reviewer account and checking the saved status and three events directly in Supabase.

@@ -17,14 +17,16 @@ export async function extract(notes: string) {
     inference = undefined;
     throw err;
   }));
-  const output = await generate(
-    "Write a short title for this request: " + notes.slice(0, 900),
-    { max_new_tokens: 32, do_sample: false },
-  );
-  const first = output[0];
-  const candidate = (Array.isArray(first) ? first[0] : first).generated_text
-    .trim()
-    .replace(/^[\s"']+|[.?!\s"']+$/g, "");
+  async function suggest(prompt: string) {
+    const output = await generate(prompt + notes.slice(0, 900), {
+      max_new_tokens: 32,
+      do_sample: false,
+    });
+    const first = output[0];
+    return (Array.isArray(first) ? first[0] : first).generated_text
+      .trim()
+      .replace(/^[\s"'*-]+|[.?!\s"']+$/g, "");
+  }
   const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const source = new Set([
     ...words(notes),
@@ -39,12 +41,19 @@ export async function extract(notes: string) {
     "on",
     "in",
   ]);
-  const tokens = words(candidate);
-  const grounded =
-    tokens.length >= 2 &&
-    candidate.length <= 120 &&
-    tokens.every((t) => source.has(t)) &&
-    new Set(tokens).size >= tokens.length * 0.7;
+  const valid = (candidate: string) => {
+    const tokens = words(candidate);
+    return (
+      tokens.length >= 2 &&
+      candidate.length <= 120 &&
+      tokens.every((t) => source.has(t)) &&
+      new Set(tokens).size >= tokens.length * 0.7
+    );
+  };
+  let candidate = await suggest("Write a short title for this request: ");
+  if (!valid(candidate))
+    candidate = await suggest("Give this sentence a title: ");
+  const grounded = valid(candidate);
   const original =
     notes
       .split(/[.!?\n]/)
