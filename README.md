@@ -41,3 +41,5 @@ All methods use /api/requests. Send application/json for mutations and retain th
 Creators see their own items, submit Drafts and cancel Drafts or Submitted items. Reviewers see non-drafts and decide only Submitted items. Approved, Rejected and Cancelled are final. This interprets cancellation before approval as withdrawal before a decision. No draft editing after save is assumed.
 
 Malformed JSON returns 400, missing authentication 401, forbidden actions 403, missing requests 404, transition conflicts 409 and schema errors 422. Validation errors include fields. The test suite covers all 40 role/status/action combinations plus ownership and invalid fields.
+
+After building in demo mode, run `node smoke.mjs` to exercise the HTTP API on loopback port 3133. The test starts and stops its own server.
