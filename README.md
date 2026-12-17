@@ -1,57 +1,83 @@
-# Relay — request desk
+# Relay · Request approvals
 
-[Launch demo](https://relay-request-desk.vercel.app) · [Watch the 69-second walkthrough](https://relay-request-desk.vercel.app/walkthrough.mp4) · [Acceptance checks](VERIFICATION.md)
+[Open the live demo](https://relay-request-desk.vercel.app) · [Watch the captioned walkthrough](https://relay-request-desk.vercel.app/walkthrough.mp4) · [Check the acceptance criteria](VERIFICATION.md)
 
-Next.js App Router, TypeScript, Zod and PostgreSQL. Run with Node 24 and npm.
+A marketing team wants a new lead capture form for a webinar. Who can submit the request? Who signed off? What did they agree to? Relay keeps the original request, the decision and its history together.
 
-## Local review
+![Creator dashboard with six sample requests, search and status filters](public/dashboard.png)
+
+## Try one request
+
+1. Choose **Maya Chen · Creator** and open **New request → Start from notes**. Paste “Please approve a new lead capture form for the webinar campaign.” Select **Fill fields**.
+2. Check the suggestion, edit the title and **Save draft**. Switch to the reviewer if you want to confirm the draft is private.
+3. As Maya, open the draft and **Submit** it. Select **Switch to reviewer → View pending**.
+4. As Leo, open the same request. Add a decision note and approve or reject. Switch back to Maya to see the decision and timestamp.
+
+The public demo uses two sample identities. Anyone in the same browser workspace can switch roles. Use fictional data. A fresh workspace starts with six requests. Leo sees five because the sixth is a draft. The workspace cookie lasts eight hours. Expiration does not delete database rows.
+
+## Run locally
+
+Use Node.js 24 and npm. No external accounts are needed for the in-memory demo.
 
 ```sh
 npm ci
-npm test
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Open http://127.0.0.1:3000. For a production build use `npm run build` followed by `npm start -- --hostname 127.0.0.1`.
+Open [localhost on port 3000](http://127.0.0.1:3000). An unconfigured local instance uses a first-sentence parser. The UI labels this mode. Restarting the server resets in-memory data.
 
-Leave the environment empty for the interactive demo. Choose **Maya Chen · Creator**. Select **New request**, enter both fields or use **Start from notes**, then save. Open the first row and submit. Select **Switch to reviewer** and **View pending**. Open the request, enter an optional decision note, then approve or reject. Switch back and open the request to see the timeline. You can also withdraw a draft or a pending request. Search by title, description or short ID.
+To verify a clean checkout, stop the development server and run the following without a configured database.
 
-On the live site the Vercel Supabase integration provides POSTGRES_URL. Demo requests are stored in PostgreSQL, scoped to a random browser workspace, and visible through that workspace cookie for eight hours. Cookie expiry does not erase rows. Never enter sensitive data.
+```sh
+npm test
+npm run build
+node smoke.mjs
+```
 
-Demo sign-in intentionally supports either role without credentials. It is for sample data only. A separate cookie identifies each browser's workspace. When no database is connected, memory is process-local and capped at 300 workspaces with 100 items each. Cold starts, routing to a different instance, cookie expiry or eviction can reset the session or data. Use database mode for durable records.
+The smoke test starts its own production server on port 3133 and stops it when complete. To serve the build yourself, run `npm start`.
 
-## Optional services
+## How the workflow works
 
-Copy .env.example to .env.local and restart after changes. Variables are server-only.
+| Starting status | Actor | Action | Result |
+| --- | --- | --- | --- |
+| Draft | Owner | Submit | Submitted |
+| Draft or Submitted | Owner | Cancel | Cancelled |
+| Submitted | Reviewer | Approve | Approved |
+| Submitted | Reviewer | Reject | Rejected |
 
-- DATABASE_URL is a PostgreSQL connection string. Run schema.sql once in Supabase SQL Editor or psql. Use a TLS connection and the table owner on the server. Row-level security blocks ordinary client roles. No sample rows are inserted. The adapter disables prepared statements for transaction poolers.
-- Set SESSION_SECRET to a random 32-byte or longer secret and set independent CREATOR_PASSWORD and REVIEWER_PASSWORD values. Setting any of these or DATABASE_URL disables passwordless switching. The two fixed accounts are for evaluation. For a public service use managed identity, rate limits, session revocation and a least-privileged database role.
-- For the hosted demo use the Vercel Supabase integration (POSTGRES_URL and POSTGRES_PASSWORD) and run schema.sql in the project. Leave DATABASE_URL and all three authentication settings unset for the sample role picker. The application scopes all reads and conditional writes to the browser workspace. In this mode the signing key is derived from the server-only Supabase password with a dedicated HMAC context. Use separate SESSION_SECRET and password credentials for private deployments.
-- With PostgreSQL connected and no external provider configured, Transformers.js runs [FLAN-T5 Base](https://huggingface.co/Xenova/flan-t5-base) on the Next.js server. The pinned 8-bit model downloads to temporary storage on cold start (about 275 MB). It proposes a title from the first 900 characters, retries with a second prompt if wording checks fail, and preserves up to 2,000 characters of source notes as the description. Rejected suggestions fall back to the first sentence with a review notice. Zod validates the draft before it reaches the browser. A human must check meaning and amounts. Without a database or session secret, local demo mode uses a simple parser.
-- Relay uses the server-side model only. It never calls a paid AI API. SQL counters allow ten extraction calls per workspace and eighty across this app per UTC day. Hosting and database usage remain subject to free plan quotas.
+Withdrawal is allowed until a decision. Rejection closes the request. This interprets the PRD's cancellation rule as withdrawal before review is complete. Resubmission and editing saved drafts are outside this version.
 
-## Demo data
+- [Workflow rules](lib/workflow.ts) drive the buttons and the server checks. The server resolves the role from the [signed session](lib/session.ts). A client cannot supply an owner or a status when creating a request.
+- [Next.js route handlers](app/api/requests/route.ts) validate JSON with Zod. [Storage](lib/store.ts) scopes queries to a workspace. A conditional PostgreSQL update checks the previous status and appends a JSONB history event in the same write. If two reviewers race, only one decision succeeds.
+- [AI extraction](lib/extract.ts) runs a pinned, quantized [FLAN-T5 Base](https://huggingface.co/Xenova/flan-t5-base) model through Transformers.js. It suggests a title from the first 900 characters and preserves the notes as the description. A vocabulary check rejects unfamiliar words and excessive repetition. After a second unsuccessful prompt the app shows the first sentence for review. These checks cannot guarantee meaning. A person must still check the draft, save it and submit it.
 
-A new or empty browser workspace gets six sample requests on first dashboard load. The creator sees two submitted, one draft, one approved, one rejected and one cancelled. The reviewer sees five because drafts are private. A transaction lock prevents duplicate initialization on concurrent loads. Returning visitors keep their existing non-empty workspace.
+## Configuration
 
-## Design and API
+Copy `.env.example` to `.env.local` for a configured environment. Keep these values server-side. Run [schema.sql](schema.sql) in a dedicated PostgreSQL database before connecting. The server needs table-owner privileges with the supplied row-level security configuration.
 
-app/page.tsx renders the responsive workspace. app/api/requests/route.ts validates JSON, resolves the signed HttpOnly session and maps errors to HTTP responses. lib/workflow.ts owns field schemas and transitions. lib/store.ts selects memory or PostgreSQL. Each request has an ordered history of actors, timestamps, statuses and notes. Run schema.sql again on older databases to add the history column. Conditional writes append events atomically and check the old status so concurrent decisions cannot overwrite one another. Each workspace is read in full and filtered server-side. Add indexed queries and pagination for larger teams.
-
-All methods use /api/requests. Send application/json for mutations and retain the session cookie.
-
-| Method | Input and result |
+| Mode | Variables and behavior |
 | --- | --- |
-| PUT | account (maya or leo) and password (empty string for demo) establish an eight-hour cookie |
-| DELETE | Send {} to sign out |
-| GET | Current account and visible items, or an anonymous bootstrap response |
-| POST | title (1–120), description (1–2000) create an owned Draft, HTTP 201 |
-| POST ?extract | notes (1–4000) return editable fields after Zod validation |
-| PATCH | id (UUID) and action (Submit, Cancel, Approve or Reject) with optional note (400 characters) return the updated item |
+| Local demo | Leave all variables empty. Data lives in the current process. |
+| Public Supabase demo | The Vercel Supabase integration provides `POSTGRES_URL` and `POSTGRES_PASSWORD`. Leave the private-mode variables below empty. The password derives a separate demo signing key. |
+| Private evaluation | Set `DATABASE_URL` to a TLS PostgreSQL connection string, plus `SESSION_SECRET` (at least 32 random bytes), `CREATOR_PASSWORD` and `REVIEWER_PASSWORD`. Both identities share one workspace and require passwords. |
 
-Creators see their own items, submit Drafts and cancel Drafts or Submitted items. Reviewers see non-drafts and decide only Submitted items. Approved, Rejected and Cancelled are final. This interprets cancellation before approval as withdrawal before a decision. No draft editing after save is assumed.
+Database mode loads model weights on first use into temporary server storage (about 275 MB). Cold starts can take a minute. No paid AI endpoint is used. The database caps extraction at 10 calls per workspace and 80 overall per UTC day. Manual drafting remains available.
 
-Malformed JSON returns 400, missing authentication 401, forbidden actions 403, missing requests 404, transition conflicts 409 and schema errors 422. Validation errors include fields. See [verification notes](VERIFICATION.md) for acceptance criteria. The test suite covers all 40 role/status/action combinations plus ownership and invalid fields.
+## HTTP interface
 
-After building in demo mode, run `node smoke.mjs` to exercise the HTTP API on loopback port 3133. The test starts and stops its own server.
+Use JSON and retain the session cookies. Requests go to `/api/requests`.
 
+| Method | Body or query | Purpose |
+| --- | --- | --- |
+| PUT | `account` equal to `maya` or `leo`, plus `password` (empty string for demo) | Sign in |
+| GET | None | Current identity and visible requests |
+| POST ?extract | `notes` (1–2,000 characters) | Suggest editable fields without saving |
+| POST | `title` (1–120), `description` (1–2,000) | Create a draft, HTTP 201 |
+| PATCH | `id` (UUID), `action` from the table above, optional `note` (up to 400 characters) | Apply a transition |
+| DELETE | `{}` | Sign out |
+
+Errors include an `error` message. Schema failures include field details. The API distinguishes malformed JSON (400), missing authentication (401), forbidden actions (403), missing records (404), conflicting transitions (409), invalid fields (422) and extraction limits (429).
+
+## Before using real customer data
+
+Replace the fixed identities with managed authentication, enforce membership per workspace, and define a retention policy for expired demos. The current list endpoint loads a workspace at once. Larger queues would benefit from indexed filtering and cursor pagination.

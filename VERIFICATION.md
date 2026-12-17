@@ -20,12 +20,27 @@
 - The extraction route accepts notes and validates its structured draft with Zod. Review the two fields before saving. The deployed demo uses FLAN-T5 Base for title generation and preserves source notes as the description. Confirm that the response contains a model name and review flag. No paid AI provider is used.
 - Rejected requests are treated as final. The PRD says creators can cancel before approval but does not specify a post-rejection workflow. This implementation allows withdrawal until review is complete.
 
-## Walkthrough questions
+## Design tradeoffs
 
 1. Why check permissions in the API? A client can send an action even if the UI hides its button.
 2. How are races handled? A conditional SQL update changes status and appends history only when the previous status still matches. A stale decision returns 409.
-3. How would this scale? Replace the fixed user list with managed authentication, filter and paginate in SQL, index ownership and status, and rate-limit sign-in and extraction.
+3. How would this scale? Replace the fixed user list with managed authentication, filter and paginate in SQL, index ownership and status, and rate-limit sign-in. Extraction already has database-backed quotas.
 
 
-- Live deployment verification included creating a request over HTTPS, approving it from the reviewer account and checking the saved status and three events directly in Supabase.
+## Live verification
 
+Testing included creating a request over HTTPS, approving it from the reviewer account and checking the saved status and three events directly in Supabase.
+
+
+
+## Invitation deliverables
+
+| Check | What to inspect |
+| --- | --- |
+| Next.js App Router and strict TypeScript | [Route handlers](app/api/requests/route.ts), [tsconfig](tsconfig.json) and a successful production build |
+| Supabase PostgreSQL | The [schema](schema.sql) stores requests and JSONB history. The demo scopes reads and writes to the current browser workspace. |
+| Structured extraction | Try the webinar example in the [README](README.md). Inspect the title, unchanged description, model and review flag before saving. |
+| Responsive layout | Dashboard and new request dialog checked at widths of 360, 390, 768 and 1,200 CSS pixels. |
+| Public delivery | [Hosted app](https://relay-request-desk.vercel.app) and [screen recording](https://relay-request-desk.vercel.app/walkthrough.mp4) |
+
+The captions occupy a separate area below the recorded browser. A wait during saving was shortened. The reviewer note about routing leads to a CRM is an instruction for the team. Relay records the note and does not send leads to an external system.
