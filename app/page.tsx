@@ -1,4 +1,5 @@
 "use client";
+import RequestHistory from "./RequestHistory";
 import { useState, useEffect } from "react";
 import {
   Layers,
@@ -8,7 +9,6 @@ import {
   LogOut,
   ArrowLeftRight,
   ArrowRight,
-  Activity,
   X,
   RefreshCw,
   Sparkles,
@@ -17,7 +17,12 @@ import {
   CircleCheck,
   Inbox,
 } from "lucide-react";
-import type { Item, Action, Role } from "../lib/workflow";
+import {
+  availableActions,
+  type Item,
+  type Action,
+  type Role,
+} from "../lib/workflow";
 type State = {
   user: null | { role: Role; id: string };
   items: Item[];
@@ -37,54 +42,58 @@ async function api(method = "GET", data?: unknown, path = "") {
   return result;
 }
 export default function Home() {
-  const [state, set] = useState<State>({ user: null, items: [], demo: false }),
-    [modal, show] = useState<"new" | "login" | Item | null>(null),
-    [busy, wait] = useState(false),
-    [error, warn] = useState(""),
-    [filter, choose] = useState("All"),
-    [query, search] = useState(""),
-    [title, T] = useState(""),
-    [description, D] = useState(""),
-    [notes, N] = useState(""),
-    [hint, H] = useState("");
+  const [state, setState] = useState<State>({
+      user: null,
+      items: [],
+      demo: false,
+    }),
+    [modal, setModal] = useState<"new" | "login" | Item | null>(null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [filter, setFilter] = useState("All"),
+    [query, setQuery] = useState(""),
+    [title, setTitle] = useState(""),
+    [description, setDescription] = useState(""),
+    [notes, setNotes] = useState(""),
+    [hint, setHint] = useState("");
   const [note, setNote] = useState(""),
-    [notice, notify] = useState(""),
-    [ready, loaded] = useState(false);
+    [notice, setNotice] = useState(""),
+    [ready, setReady] = useState(false);
   const { user, items, demo } = state;
   const creator = user?.role === "Creator";
   async function run(task: () => Promise<void>) {
-    wait(true);
-    warn("");
-    notify("");
+    setBusy(true);
+    setError("");
+    setNotice("");
     try {
       await task();
     } catch (e) {
-      warn((e as Error).message);
+      setError((e as Error).message);
       if ((e as Error).message.includes("sign in again")) {
-        show("login");
-        set({ ...state, user: null, items: [] });
+        setModal("login");
+        setState({ ...state, user: null, items: [] });
       }
     } finally {
-      wait(false);
+      setBusy(false);
     }
   }
   async function refresh() {
     const data = await api();
-    set(data);
-    show(data.user ? null : "login");
+    setState(data);
+    setModal(data.user ? null : "login");
   }
   async function login(account: string, password = "") {
     await api("PUT", { account, password });
-    choose("All");
-    search("");
+    setFilter("All");
+    setQuery("");
     await refresh();
   }
   useEffect(() => {
     void run(async () => {
       const data = await api();
-      set(data);
-      loaded(true);
-      if (!data.user) show("login");
+      setState(data);
+      setReady(true);
+      if (!data.user) setModal("login");
     });
   }, []);
   const visible = items.filter(
@@ -95,26 +104,26 @@ export default function Home() {
         .includes(query.toLowerCase()),
   );
   function open(value: typeof modal) {
-    warn("");
-    show(value);
+    setError("");
+    setModal(value);
     setNote("");
-    notify("");
-    T("");
-    D("");
-    N("");
-    H("");
+    setNotice("");
+    setTitle("");
+    setDescription("");
+    setNotes("");
+    setHint("");
   }
-  function act(action: Action) {
+  function act(id: string, action: Action) {
     void run(async () => {
       const changed = await api("PATCH", {
-        id: (modal as Item).id,
+        id,
         action,
         note,
       });
-      choose("All");
-      search("");
+      setFilter("All");
+      setQuery("");
       await refresh();
-      notify(changed.title + " · " + changed.status);
+      setNotice(changed.title + " · " + changed.status);
     });
   }
   const stats: readonly [string, string, typeof Inbox][] = [
@@ -275,8 +284,8 @@ export default function Home() {
             <button
               className="primary"
               onClick={() => {
-                choose("Submitted");
-                search("");
+                setFilter("Submitted");
+                setQuery("");
               }}
             >
               View pending <ArrowRight />
@@ -294,7 +303,7 @@ export default function Home() {
             <button
               key={key}
               aria-pressed={filter === key}
-              onClick={() => choose(key)}
+              onClick={() => setFilter(key)}
             >
               <Icon />
               {label}
@@ -309,7 +318,7 @@ export default function Home() {
           <div className="toast" role="status">
             <CircleCheck />
             {notice}
-            <button aria-label="Dismiss" onClick={() => notify("")}>
+            <button aria-label="Dismiss" onClick={() => setNotice("")}>
               <X />
             </button>
           </div>
@@ -326,13 +335,13 @@ export default function Home() {
                 aria-label="Search requests"
                 placeholder="Search requests"
                 value={query}
-                onChange={(e) => search(e.target.value)}
+                onChange={(e) => setQuery(e.target.value)}
               />
             </label>
             <select
               aria-label="Status"
               value={filter}
-              onChange={(e) => choose(e.target.value)}
+              onChange={(e) => setFilter(e.target.value)}
             >
               {[
                 "All",
@@ -402,13 +411,13 @@ export default function Home() {
             aria-modal="true"
             onSubmit={(e) => {
               e.preventDefault();
-              const fields = new FormData(e.currentTarget);
+
               void run(async () => {
                 if (modal === "new") {
                   await api("POST", { title, description });
-                  notify("Draft saved · Open the request to submit it.");
-                  choose("All");
-                  search("");
+                  setNotice("Draft saved · Open the request to submit it.");
+                  setFilter("All");
+                  setQuery("");
                   await refresh();
                 }
               });
@@ -429,7 +438,7 @@ export default function Home() {
             {modal === "new" ? (
               <>
                 <h2>New request</h2>
-                <details>
+                <details id="notes-editor">
                   <summary>Start from notes</summary>
                   {state.ai && (
                     <p>
@@ -441,7 +450,7 @@ export default function Home() {
                     placeholder="Paste your notes"
                     value={notes}
                     maxLength={2000}
-                    onChange={(e) => N(e.target.value)}
+                    onChange={(e) => setNotes(e.target.value)}
                   />
                   <button
                     disabled={busy || !notes.trim()}
@@ -449,16 +458,19 @@ export default function Home() {
                     onClick={() =>
                       run(async () => {
                         const r = await api("POST", { notes }, "?extract");
-                        T(r.title);
-                        D(r.description);
-                        H(
+                        document
+                          .getElementById("notes-editor")
+                          ?.removeAttribute("open");
+                        setTitle(r.title);
+                        setDescription(r.description);
+                        setHint(
                           r.local
                             ? "Local parser · AI is offline. Review both fields."
                             : r.review
-                              ? "AI suggestion failed the wording check. Review the original text."
-                              : "AI draft · " +
+                              ? "The suggestion used unfamiliar wording. Check the title taken from your notes."
+                              : "Title suggested by " +
                                 r.model +
-                                " · Review both fields.",
+                                ". Check both fields before saving.",
                         );
                       })
                     }
@@ -466,8 +478,12 @@ export default function Home() {
                     <Sparkles />
                     {busy ? "Working…" : "Fill fields"}
                   </button>
-                  {hint}
                 </details>
+                {hint && (
+                  <div className="suggestion" role="status">
+                    {hint}
+                  </div>
+                )}
                 Title
                 <input
                   autoFocus
@@ -476,7 +492,7 @@ export default function Home() {
                   required
                   value={title}
                   maxLength={120}
-                  onChange={(e) => T(e.target.value)}
+                  onChange={(e) => setTitle(e.target.value)}
                 />
                 Description
                 <textarea
@@ -485,7 +501,7 @@ export default function Home() {
                   required
                   value={description}
                   maxLength={2000}
-                  onChange={(e) => D(e.target.value)}
+                  onChange={(e) => setDescription(e.target.value)}
                 />
                 <button
                   disabled={busy || !title.trim() || !description.trim()}
@@ -503,26 +519,7 @@ export default function Home() {
                   {modal.description}
                 </div>
 
-                <div className="trail">
-                  <strong>
-                    <Activity /> Request history
-                  </strong>
-                  {modal.history.map((event) => (
-                    <div key={event.status}>
-                      <strong>{event.status}</strong> ·{" "}
-                      {event.actor === "leo" ? "Leo Park" : "Maya Chen"}
-                      <time>
-                        {new Date(event.at).toLocaleString("en-GB", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </time>
-                      {event.note && <p>{event.note}</p>}
-                    </div>
-                  ))}
-                </div>
+                <RequestHistory events={modal.history} />
                 {!creator && modal.status === "Submitted" && (
                   <textarea
                     aria-label="Decision note"
@@ -533,17 +530,7 @@ export default function Home() {
                   />
                 )}
                 <footer>
-                  {(
-                    (creator
-                      ? modal.status === "Draft"
-                        ? ["Cancel", "Submit"]
-                        : modal.status === "Submitted"
-                          ? ["Cancel"]
-                          : []
-                      : modal.status === "Submitted"
-                        ? ["Reject", "Approve"]
-                        : []) as Action[]
-                  ).map((a) => (
+                  {availableActions(modal, user).map((a) => (
                     <button
                       key={a}
                       type="button"
@@ -557,7 +544,7 @@ export default function Home() {
                           !window.confirm("Cancel this request permanently?")
                         )
                           return;
-                        act(a);
+                        act(modal.id, a);
                       }}
                     >
                       {a}

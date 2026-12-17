@@ -1,5 +1,3 @@
-import { cookies } from "next/headers";
-import { createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
   draft,
@@ -7,7 +5,6 @@ import {
   transition,
   Problem,
   type Item,
-  type Role,
 } from "../../../lib/workflow";
 import {
   list,
@@ -17,47 +14,12 @@ import {
   persistent,
   reserveExtraction,
 } from "../../../lib/store";
-// Domain-separated signing key for the managed, sample-only Supabase deployment.
-const secret =
-  process.env.SESSION_SECRET ||
-  (process.env.POSTGRES_PASSWORD
-    ? createHmac("sha256", process.env.POSTGRES_PASSWORD)
-        .update("relay/demo/v1")
-        .digest()
-    : randomBytes(32));
+import { demo, session, signIn } from "../../../lib/session";
 export const maxDuration = 120;
 const config = { persistent, ai: persistent || !!process.env.SESSION_SECRET };
-const sign = (id: string) =>
-  createHmac("sha256", secret).update(id).digest("hex");
-const accounts = [
-  {
-    id: "maya",
-    role: "Creator" as Role,
-    password: process.env.CREATOR_PASSWORD,
-  },
-  {
-    id: "leo",
-    role: "Reviewer" as Role,
-    password: process.env.REVIEWER_PASSWORD,
-  },
-];
-const demo =
-  !process.env.DATABASE_URL &&
-  !process.env.SESSION_SECRET &&
-  !accounts.some((a) => a.password);
-const login = z.strictObject({
-  account: z.enum(["maya", "leo"]),
-  password: z.string().max(128),
-});
 async function handle(req: Request) {
   try {
-    const jar = await cookies();
-    const existing = z.uuid().safeParse(jar.get("workspace")?.value).data;
-    const space = demo ? (existing ?? crypto.randomUUID()) : "shared";
-    const current = accounts.find(
-      (a) => sign(a.id + space) === jar.get("session")?.value,
-    );
-    const user = current && { id: current.id, role: current.role };
+    const { user, space, jar } = await session();
     const json = Response.json;
     if (
       req.method !== "GET" &&
@@ -76,33 +38,7 @@ async function handle(req: Request) {
       return json({ ok: true });
     }
     if (req.method === "PUT") {
-      const input = login.parse(data);
-      const account = accounts.find((a) => a.id === input.account);
-      if (
-        !account ||
-        (!demo &&
-          (!process.env.SESSION_SECRET ||
-            !account.password ||
-            input.password !== account.password))
-      )
-        throw new Problem(
-          401,
-          "Check your account password and server configuration.",
-        );
-
-      if (demo)
-        jar.set("workspace", space, {
-          sameSite: "strict",
-          httpOnly: true,
-          secure: req.url.startsWith("https:"),
-          maxAge: 28800,
-        });
-      jar.set("session", sign(account.id + space), {
-        sameSite: "strict",
-        httpOnly: true,
-        secure: req.url.startsWith("https:"),
-        maxAge: 28800,
-      });
+      await signIn(data, space, req.url.startsWith("https:"));
       return json({ ok: true });
     }
     if (!user)
@@ -131,12 +67,19 @@ async function handle(req: Request) {
         throw new Problem(403, "Only creators can draft requests.");
       if (new URL(req.url).searchParams.has("extract")) {
         const { notes } = z
-          .strictObject({ notes: z.string().trim().min(1).max(4000) })
+          .strictObject({ notes: z.string().trim().min(1).max(2000) })
           .parse(data);
         if (!config.ai)
           return json({
-            title: notes.split(/[.?!\n]/)[0].slice(0, 120),
-            description: notes.slice(0, 2000),
+            ...draft.parse({
+              title:
+                notes
+                  .split(/[.?!\n]/)
+                  .find((line) => line.trim())
+                  ?.trim()
+                  .slice(0, 120) || notes.slice(0, 120),
+              description: notes,
+            }),
             local: true,
           });
         if (!(await reserveExtraction(space)))

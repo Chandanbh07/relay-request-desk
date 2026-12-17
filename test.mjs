@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transition, draft } from "./lib/workflow.ts";
+import { transition, draft, availableActions } from "./lib/workflow.ts";
 for (const role of ["Creator", "Reviewer"])
   for (const status of [
     "Draft",
@@ -21,6 +21,13 @@ for (const role of ["Creator", "Reviewer"])
         const expected = allowed[[role, status, action].join(" ")];
         const run = () =>
           transition({ status, createdBy: "a" }, { role, id: "a" }, action);
+        assert.equal(
+          availableActions(
+            { status, createdBy: "a" },
+            { role, id: "a" },
+          ).includes(action),
+          Boolean(expected),
+        );
         if (expected) assert.equal(run(), expected);
         else assert.throws(run);
       });

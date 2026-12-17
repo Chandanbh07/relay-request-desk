@@ -518,3 +518,11 @@ summary:focus-visible {
     gap: 16px;
   }
 }
+
+.suggestion {
+  background: #e7f8f1;
+  color: #085c4f;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
