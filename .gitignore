@@ -6,3 +6,7 @@ node_modules/
 next-env.d.ts
 .vercel/
 *.sqlite*
+
+*.mp4
+*.zip
+Claim-Vercel.html

@@ -8,11 +8,18 @@ export type Action = z.infer<typeof actions>;
 export type Role = "Creator" | "Reviewer";
 export type Status =
   "Draft" | "Submitted" | "Approved" | "Rejected" | "Cancelled";
+export type Entry = {
+  status: Status;
+  actor: string;
+  at: string;
+  note?: string;
+};
 export type Item = z.infer<typeof draft> & {
   id: string;
   createdBy: string;
   status: Status;
   createdAt: string;
+  history: Entry[];
 };
 export class Problem extends Error {
   constructor(

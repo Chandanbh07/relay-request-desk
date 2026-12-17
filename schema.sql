@@ -4,3 +4,5 @@ status text not null check(status in ('Draft','Submitted','Approved','Rejected',
 "createdBy" text not null, "createdAt" timestamptz not null default now()
 );
 alter table requests enable row level security;
+
+alter table requests add column if not exists history jsonb not null default '[]'::jsonb;

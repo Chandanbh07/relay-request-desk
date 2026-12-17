@@ -1,0 +1,520 @@
+body {
+  background: #f3f5f8;
+  color: #182738;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #dce3ea;
+  color: #182738;
+}
+main,
+nav {
+  width: min(1120px, 92%);
+}
+nav {
+  height: 72px;
+}
+nav span {
+  color: #667385;
+  border-color: #dfe6eb;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  font-size: 25px;
+  letter-spacing: -1px;
+  gap: 9px;
+}
+.brand svg {
+  background: #0d7667;
+  color: #b8ffda;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  padding: 7px;
+}
+nav button {
+  margin-left: 0;
+  color: #335261;
+  background: #f3f6f7;
+  border: 1px solid #e5eaef;
+}
+nav button:hover {
+  background: #e4f5ee;
+  color: #085843;
+}
+.identity {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+  margin-right: 8px;
+}
+.identity b,
+.person b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #d3f4e8;
+  color: #125d52;
+}
+main {
+  padding: 30px 0;
+}
+.banner,
+.poster {
+  background:
+    radial-gradient(ellipse at 84% 125%, #168878 0, transparent 54%),
+    linear-gradient(120deg, #102136, #143c45);
+  color: white;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.banner {
+  padding: 30px 36px;
+  border-radius: 21px;
+}
+.banner:before,
+.poster:before {
+  content: "";
+  position: absolute;
+  width: 860px;
+  height: 860px;
+  right: -165px;
+  top: -290px;
+  z-index: -1;
+  background: repeating-radial-gradient(
+    ellipse at center,
+    transparent 0 18px,
+    #8df7d842 19px 20px,
+    transparent 21px 27px
+  );
+  transform: rotate(-28deg) scaleY(0.49);
+  mask-image: linear-gradient(100deg, transparent 4%, black 85%);
+}
+.banner small,
+.poster small {
+  color: #93eed0;
+  letter-spacing: 1.9px;
+}
+.banner h1 {
+  font-size: 38px;
+  letter-spacing: -1.5px;
+}
+.summary {
+  color: #c9dee4;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.banner .primary {
+  background: #acffd8;
+  color: #103e3a;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 5px 14px #001e3033;
+}
+.banner .primary:hover {
+  background: #dcffed;
+}
+section {
+  margin: 20px 0;
+}
+section button {
+  box-shadow: 0 3px 6px #172f4405;
+  gap: 6px;
+  padding: 18px 22px;
+}
+section button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px #148775;
+  background: #f1fffa;
+}
+section button:last-child svg {
+  background: #fff2de;
+  color: #aa6715;
+}
+.tools strong {
+  margin-right: auto;
+  letter-spacing: -0.4px;
+  font-size: 18px;
+}
+.tools strong small {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #eff2f5;
+  color: #516171;
+  margin-left: 6px;
+}
+.tools label {
+  margin-right: 0;
+}
+.tools label input {
+  width: 240px;
+}
+.tools input,
+.tools select,
+.tools button {
+  font-size: 14px;
+  height: 40px;
+}
+.grid {
+  padding-block: 16px;
+}
+.grid:hover {
+  background: #f6fbfa;
+}
+.grid i {
+  display: inline-block;
+  margin-right: 12px;
+  color: #657484;
+  font: 500 11px monospace;
+  letter-spacing: 0.25px;
+  vertical-align: 2px;
+}
+.grid em {
+  font-size: 13px;
+  margin-left: 61px;
+}
+mark {
+  white-space: nowrap;
+}
+article {
+  border-radius: 17px;
+  box-shadow: 0 6px 24px #183e5606;
+}
+form {
+  width: min(520px, 94%);
+  gap: 13px;
+}
+aside {
+  backdrop-filter: blur(5px);
+  background: #08192970;
+}
+form h2 {
+  font-size: 24px;
+}
+form textarea {
+  min-height: 86px;
+  resize: vertical;
+}
+form button {
+  justify-content: center;
+}
+form details textarea {
+  margin: 10px 0;
+}
+form details button {
+  margin-bottom: 5px;
+}
+.trail {
+  border-block: 1px solid #e4eaef;
+  padding: 15px 0;
+  font-size: 14px;
+}
+.trail > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.trail svg {
+  color: #10806c;
+}
+.trail > div {
+  position: relative;
+  padding: 0 0 14px 20px;
+  border-left: 2px solid #c3e8df;
+  margin-left: 7px;
+  color: #627383;
+  font-size: 13px;
+}
+.trail > div:last-child {
+  padding-bottom: 0;
+  border-color: transparent;
+}
+.trail > div:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #09846c;
+  position: absolute;
+  left: -6px;
+  top: 5px;
+  box-shadow: 0 0 0 3px white;
+}
+.trail strong {
+  color: #203c49;
+}
+.trail time {
+  float: right;
+  font-size: 12px;
+}
+.trail p {
+  text-align: left;
+  background: #eef8f5;
+  padding: 10px 13px;
+  margin: 8px 0 0;
+  border-radius: 10px;
+  color: #21544c;
+}
+footer:empty {
+  display: none;
+}
+footer button:not(.primary) {
+  color: #b12f41;
+}
+.toast {
+  padding: 10px 16px;
+  color: #075e52;
+  border: 1px solid #adddce;
+  background: #e5fcf4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.toast button {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  padding: 4px;
+}
+.loader {
+  display: grid;
+  height: 100dvh;
+  place-content: center;
+}
+.welcome {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  min-height: 100dvh;
+  background: white;
+}
+.poster {
+  padding: 10%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.poster:before {
+  right: -300px;
+  top: auto;
+  bottom: -265px;
+  transform: rotate(-37deg) scaleY(0.64);
+}
+.poster h1 {
+  font-size: clamp(40px, 5vw, 84px);
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+  margin: 20px 0;
+}
+.poster p,
+.entry p {
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.poster p {
+  color: #d0e6e6;
+  max-width: 340px;
+}
+.stages {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+.stages svg {
+  color: #93eed0;
+}
+.entry {
+  margin: auto;
+  width: min(420px, 84%);
+  padding: 40px 0;
+}
+.entry h2 {
+  font-size: 34px;
+  margin: 8px 0;
+}
+.entry small {
+  color: #0b7d68;
+  letter-spacing: 2px;
+}
+.entry p:last-child {
+  font-size: 13px;
+}
+.person {
+  width: 100%;
+  padding: 20px 18px;
+  gap: 14px;
+  text-align: left;
+  margin: 16px 0;
+  border-radius: 14px;
+  font-size: 16px;
+  transition: background 0.2s;
+}
+.person:last-of-type b {
+  background: #e4e9fd;
+  color: #494c95;
+}
+.person b {
+  width: 44px;
+  height: 44px;
+}
+.person svg {
+  margin-left: auto;
+}
+.person:hover {
+  background: #f3fcf8;
+}
+.entry form {
+  box-shadow: none;
+  padding: 20px 0;
+  border: none;
+  width: 100%;
+}
+button:focus-visible,
+input:focus,
+select:focus,
+textarea:focus,
+summary:focus-visible {
+  outline: 3px solid #59b8aa;
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .welcome {
+    grid-template-columns: 1fr;
+  }
+  .poster {
+    padding: 28px;
+    gap: 26px;
+  }
+  .poster h1 {
+    margin: 8px 0;
+  }
+  .poster p,
+  .stages,
+  .identity,
+  nav span {
+    display: none;
+  }
+  nav button:first-of-type {
+    margin-left: auto;
+  }
+  section button {
+    padding: 14px;
+  }
+  .tools strong {
+    font-size: 15px;
+  }
+}
+@media (max-width: 680px) {
+  .banner {
+    padding: 20px 14px;
+    border-radius: 14px;
+  }
+  .banner h1 {
+    font-size: 23px;
+    letter-spacing: -0.8px;
+  }
+  .summary {
+    font-size: 11px;
+  }
+  .banner small {
+    letter-spacing: 0.6px;
+  }
+  .banner .primary {
+    font-size: 12px;
+    padding: 10px;
+    gap: 4px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+  .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  nav {
+    height: 62px;
+    gap: 6px;
+  }
+  nav button {
+    gap: 4px;
+    padding: 8px;
+    font-size: 11px;
+  }
+  main {
+    padding: 18px 0;
+  }
+  section {
+    margin: 14px 0;
+  }
+  section button {
+    padding: 12px;
+  }
+  section strong {
+    font-size: 24px;
+  }
+  .tools strong {
+    width: 100%;
+    padding-bottom: 6px;
+  }
+  .tools label input {
+    width: 100%;
+  }
+  .tools {
+    gap: 8px;
+  }
+  .grid i {
+    display: none;
+  }
+  .grid em {
+    margin-left: 0;
+  }
+  .grid {
+    font-size: 14px;
+  }
+  .grid.head {
+    font-size: 11px;
+  }
+  .trail time {
+    display: block;
+    float: none;
+  }
+  form {
+    padding: 20px;
+  }
+  .person {
+    font-size: 14px;
+    padding: 14px 10px;
+    gap: 10px;
+  }
+  .person em {
+    font-size: 12px;
+  }
+  .entry {
+    padding: 24px 0;
+  }
+  .entry h2 {
+    font-size: 28px;
+  }
+  .entry p {
+    font-size: 14px;
+  }
+  .poster h1 {
+    font-size: 34px;
+  }
+  .poster {
+    padding: 24px;
+    gap: 16px;
+  }
+}
