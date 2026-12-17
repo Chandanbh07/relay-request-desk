@@ -9,8 +9,37 @@ import {
   type Item,
   type Role,
 } from "../../../lib/workflow";
-import { list, add, update } from "../../../lib/store";
-const secret = process.env.SESSION_SECRET || randomBytes(32);
+import {
+  list,
+  add,
+  update,
+  seedWorkspace,
+  persistent,
+  reserveExtraction,
+} from "../../../lib/store";
+// Domain-separated signing key for the managed, sample-only Supabase deployment.
+const secret =
+  process.env.SESSION_SECRET ||
+  (process.env.POSTGRES_PASSWORD
+    ? createHmac("sha256", process.env.POSTGRES_PASSWORD)
+        .update("relay/demo/v1")
+        .digest()
+    : randomBytes(32));
+const gemini = !!process.env.GEMINI_API_KEY;
+const direct = !!process.env.OPENAI_API_KEY;
+const gateway = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+const model = gemini
+  ? process.env.GEMINI_MODEL || "gemini-2.5-flash-lite"
+  : direct
+    ? process.env.OPENAI_MODEL || "gpt-4o-mini"
+    : process.env.AI_GATEWAY_MODEL || "google/gemini-2.5-flash-lite";
+const config = {
+  persistent,
+  ai:
+    !!(gemini || direct || gateway) &&
+    (persistent || !!process.env.SESSION_SECRET),
+};
+
 const sign = (id: string) =>
   createHmac("sha256", secret).update(id).digest("hex");
 const accounts = [
@@ -36,10 +65,8 @@ const login = z.strictObject({
 async function handle(req: Request) {
   try {
     const jar = await cookies();
-    const space = demo
-      ? (z.uuid().safeParse(jar.get("workspace")?.value).data ??
-        crypto.randomUUID())
-      : "shared";
+    const existing = z.uuid().safeParse(jar.get("workspace")?.value).data;
+    const space = demo ? (existing ?? crypto.randomUUID()) : "shared";
     const current = accounts.find(
       (a) => sign(a.id + space) === jar.get("session")?.value,
     );
@@ -75,6 +102,7 @@ async function handle(req: Request) {
           401,
           "Check your account password and server configuration.",
         );
+      if (demo && !existing) await seedWorkspace(space);
       if (demo)
         jar.set("workspace", space, {
           sameSite: "strict",
@@ -104,6 +132,7 @@ async function handle(req: Request) {
       return json({
         user,
         demo,
+        ...config,
         items: (await list(space)).filter((r) =>
           user.role === "Creator"
             ? r.createdBy === user.id
@@ -117,23 +146,37 @@ async function handle(req: Request) {
         const { notes } = z
           .strictObject({ notes: z.string().trim().min(1).max(4000) })
           .parse(data);
-        if (demo || !process.env.OPENAI_API_KEY)
+        if (!config.ai)
           return json({
             title: notes.split(/[.?!\n]/)[0].slice(0, 120),
             description: notes.slice(0, 2000),
             local: true,
           });
+        if (!(await reserveExtraction(space)))
+          throw new Problem(
+            429,
+            "Daily AI limit reached. You can still draft manually.",
+          );
         try {
           const result = await fetch(
-            "https://api.openai.com/v1/chat/completions",
+            gemini
+              ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+              : direct
+                ? "https://api.openai.com/v1/chat/completions"
+                : "https://ai-gateway.vercel.sh/v1/chat/completions",
             {
               method: "POST",
               headers: {
-                Authorization: "Bearer " + process.env.OPENAI_API_KEY,
+                Authorization:
+                  "Bearer " +
+                  (process.env.GEMINI_API_KEY ||
+                    process.env.OPENAI_API_KEY ||
+                    gateway),
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({
-                model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+                model,
+                max_tokens: 800,
                 messages: [
                   {
                     role: "system",
@@ -162,16 +205,20 @@ async function handle(req: Request) {
               signal: AbortSignal.timeout(20000),
             },
           );
-          if (!result.ok) throw Error();
-          return json(
-            draft.parse(
+          if (!result.ok) {
+            console.warn("Extraction failed", model, result.status);
+            throw Error();
+          }
+          return json({
+            model,
+            ...draft.parse(
               JSON.parse((await result.json()).choices[0].message.content),
             ),
-          );
+          });
         } catch {
           throw new Problem(
             502,
-            "Extraction failed. Please enter details manually.",
+            "AI service unavailable. Your notes are safe. Fill in the fields manually or try again later.",
           );
         }
       }

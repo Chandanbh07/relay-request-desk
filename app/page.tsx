@@ -22,6 +22,8 @@ type State = {
   user: null | { role: Role; id: string };
   items: Item[];
   demo: boolean;
+  ai?: boolean;
+  persistent?: boolean;
 };
 async function api(method = "GET", data?: unknown, path = "") {
   const res = await fetch("/api/requests" + path, {
@@ -381,8 +383,9 @@ export default function Home() {
         </article>
         {demo && (
           <p>
-            Demo workspace · Use sample data only. Requests may reset when the
-            server restarts.{" "}
+            {state.persistent
+              ? "Supabase · This demo workspace is linked to your browser for eight hours. Use sample data only."
+              : "Use sample data only. Demo data resets on server restart."}
           </p>
         )}
       </main>
@@ -427,6 +430,12 @@ export default function Home() {
                 <h2>New request</h2>
                 <details>
                   <summary>Start from notes</summary>
+                  {state.ai && (
+                    <p>
+                      Fill fields sends these notes to an AI provider. Use
+                      sample data only.
+                    </p>
+                  )}
                   <textarea
                     placeholder="Paste your notes"
                     value={notes}
@@ -444,7 +453,9 @@ export default function Home() {
                         H(
                           r.local
                             ? "Local parser · AI is offline. Review both fields."
-                            : "AI draft · Review both fields.",
+                            : "AI draft · " +
+                                r.model +
+                                " · Review both fields.",
                         );
                       })
                     }

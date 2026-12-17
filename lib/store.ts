@@ -1,7 +1,9 @@
 import postgres from "postgres";
 import type { Item, Entry } from "./workflow";
-const sql = process.env.DATABASE_URL
-  ? postgres(process.env.DATABASE_URL, { prepare: false, max: 3 })
+const connection = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+export const persistent = !!connection;
+const sql = connection
+  ? postgres(connection, { prepare: false, max: 3 })
   : null;
 function seed(): Item[] {
   return [
@@ -65,11 +67,14 @@ function rows(space: string) {
 }
 export async function list(space: string): Promise<Item[]> {
   return sql
-    ? await sql<Item[]>`select * from requests order by "createdAt" desc`
+    ? await sql<
+        Item[]
+      >`select id,title,description,status,"createdAt","createdBy",history from requests where workspace=${space} order by "createdAt" desc`
     : rows(space);
 }
 export async function add(space: string, item: Item) {
-  if (sql) await sql`insert into requests ${sql(item)}`;
+  if (sql)
+    await sql`insert into requests ${sql({ ...item, workspace: space })}`;
   else {
     const items = rows(space);
     if (items.length >= 100) throw new Error("Capacity");
@@ -85,12 +90,31 @@ export async function update(
   if (sql)
     return (
       (
-        await sql`update requests set status=${entry.status}, history=history || ${sql.json([entry])}::jsonb where id=${id} and status=${old}`
+        await sql`update requests set status=${entry.status}, history=history || ${sql.json([entry])}::jsonb where workspace=${space} and id=${id} and status=${old}`
       ).count === 1
     );
   const item = rows(space).find((r) => r.id === id && r.status === old);
   if (!item) return false;
   item.status = entry.status;
   item.history.push(entry);
+  return true;
+}
+
+export async function seedWorkspace(space: string) {
+  if (!sql || space === "shared") return;
+  const initial = seed().map((item) => ({ ...item, workspace: space }));
+  await sql`insert into requests ${sql(initial)}`;
+}
+export async function reserveExtraction(space: string) {
+  if (!sql) return space === "shared";
+  const day = new Date().toISOString().slice(0, 10);
+  for (const [key, cap] of [
+    [space, 10],
+    ["total", 80],
+  ] as const) {
+    const result =
+      await sql`insert into relay_usage (bucket,uses,expires) values (${key + ":" + day},1,now()+interval '2 days') on conflict (bucket) do update set uses=relay_usage.uses+1 where relay_usage.uses < ${cap} returning uses`;
+    if (!result.count) return false;
+  }
   return true;
 }
