@@ -366,3 +366,15 @@ summary {
     padding: 24px;
   }
 }
+@media (max-width: 680px) {
+  .tools {
+    flex-wrap: wrap;
+  }
+  .tools label,
+  .tools input {
+    width: 100%;
+  }
+  .tools select {
+    flex: 1;
+  }
+}
